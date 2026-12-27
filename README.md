@@ -40,7 +40,8 @@ it can write a file or send an HTTP request, it can drive your desktop.
 
 | | |
 |---|---|
-| **See** | Full-screen screenshot (BMP on Windows, PNG on macOS) |
+| **See** | Screenshot as compressed JPEG by default (~100 KB, not 5 MB BMP), PNG/BMP on request, optional downscale |
+| **QQ-style capture** | Region crop, box/arrow/text annotation, mosaic, OCR text extraction, color picker, pin-to-screen |
 | **Point** | Move, click, right-click, double-click, drag, scroll |
 | **Type** | Verbatim Unicode text and key combos (`ctrl+shift+esc`, `cmd+space`) |
 | **Clipboard** | Read and write clipboard text — the part SSH can't reach |
@@ -54,7 +55,7 @@ it can write a file or send an HTTP request, it can drive your desktop.
 
 ### Windows
 
-Download `deskhand-v0.1.0-windows-x64.zip` from
+Download `deskhand-v0.2.0-windows-x64.zip` from
 [Releases](https://github.com/liusize1993/deskhand/releases), unzip, then:
 
 ```powershell
@@ -84,7 +85,7 @@ Over SSH, drop a command file and read the result:
 
 ```bash
 ssh user@pc 'powershell -Command "Set-Content $env:LOCALAPPDATA\DeskHand\inbox\1.cmd screenshot"'
-# result: %LOCALAPPDATA%\DeskHand\outbox\1.result.txt  (+ 1.bmp)
+# result: %LOCALAPPDATA%\DeskHand\outbox\1.result.txt  (+ 1.jpg)
 ```
 
 Over Tailscale, skip SSH entirely. The token is generated on first run in
@@ -93,7 +94,7 @@ Over Tailscale, skip SSH entirely. The token is generated on first run in
 ```bash
 curl http://100.x.y.z:47653/ping
 curl -H "Authorization: Bearer <token>" --data-binary "click 500 300" http://100.x.y.z:47653/cmd
-curl -H "Authorization: Bearer <token>" --data-binary "screenshot"    http://100.x.y.z:47653/cmd -o screen.bmp
+curl -H "Authorization: Bearer <token>" "http://100.x.y.z:47653/screenshot?width=1280&quality=80" -o screen.jpg
 ```
 
 ## How it works
@@ -129,7 +130,10 @@ of the file verbatim. Results start with `OK` or `ERR`.
 | Command | Effect |
 |---|---|
 | `ping` | Liveness, session id, pid |
-| `screenshot` | Writes `<id>.bmp` / `<id>.png` to outbox; HTTP returns the image directly |
+| `screenshot [jpg\|png\|bmp] [width] [quality] [x y w h]` | Compressed screenshot (default jpg q82), optional region crop; following lines annotate: `box x y w h [color]`, `arrow x1 y1 x2 y2 [color]`, `text x y words`, `mosaic x y w h [block]`. HTTP `GET /screenshot?width=1280&quality=80` returns the image directly |
+| `ocr [x y w h]` | Extract text from the screen or a region (Windows OCR, user-profile language) |
+| `color x y` | Pick a pixel color, returns `#RRGGBB` |
+| `pin [path]` / `unpin` | Pin an image (default: latest screenshot) topmost on screen; drag to move, right-click to close |
 | `move x y` | Move cursor |
 | `click x y [right] [double]` | Click |
 | `drag x1 y1 x2 y2` | Drag |
