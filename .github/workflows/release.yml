@@ -1,0 +1,66 @@
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+permissions:
+  contents: write
+env:
+  VERSION: v0.1.0
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/deskhand.exe dist/deskhand.exe
+          Copy-Item install.ps1, README.md, LICENSE dist/
+          Compress-Archive -Path dist/* -DestinationPath deskhand-${{ env.VERSION }}-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: deskhand-*-windows-x64.zip
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - run: cargo build --release --target x86_64-apple-darwin
+      - run: cargo build --release --target aarch64-apple-darwin
+      - name: Package
+        run: |
+          mkdir -p dist-intel dist-arm
+          cp target/x86_64-apple-darwin/release/deskhand dist-intel/deskhand
+          cp target/aarch64-apple-darwin/release/deskhand dist-arm/deskhand
+          cp install-macos.sh README.md LICENSE dist-intel/
+          cp install-macos.sh README.md LICENSE dist-arm/
+          (cd dist-intel && zip -r ../deskhand-${{ env.VERSION }}-macos-intel.zip .)
+          (cd dist-arm && zip -r ../deskhand-${{ env.VERSION }}-macos-arm64.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: deskhand-*-macos-*.zip
+  release:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: sha256sum deskhand-*.zip > checksums.txt && cat checksums.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.VERSION }}
+          name: DeskHand ${{ env.VERSION }}
+          body: |
+            First public release. Windows and macOS (Intel + Apple Silicon) desktop-session agent for AI control. See README for install and command protocol.
+          files: |
+            deskhand-*.zip
+            checksums.txt
