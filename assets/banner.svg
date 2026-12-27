@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360">
+  <rect width="1200" height="360" fill="#f5f5f7"/>
+  <rect x="430" y="52" width="340" height="220" rx="18" fill="#ffffff" stroke="#d2d2d7" stroke-width="2"/>
+  <rect x="430" y="52" width="340" height="40" rx="18" fill="#e8e8ed"/>
+  <rect x="430" y="74" width="340" height="18" fill="#e8e8ed"/>
+  <circle cx="458" cy="72" r="7" fill="#ff5f57"/>
+  <circle cx="482" cy="72" r="7" fill="#febc2e"/>
+  <circle cx="506" cy="72" r="7" fill="#28c840"/>
+  <rect x="462" y="122" width="180" height="16" rx="8" fill="#d2d2d7"/>
+  <rect x="462" y="152" width="240" height="16" rx="8" fill="#e8e8ed"/>
+  <rect x="462" y="196" width="120" height="36" rx="18" fill="#0071e3"/>
+  <path d="M640 210 L640 292 L666 268 L684 306 L702 298 L684 260 L716 260 Z" fill="#1d1d1f" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+  <text x="600" y="330" font-family="-apple-system, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="30" font-weight="600" fill="#1d1d1f" text-anchor="middle">DeskHand</text>
+</svg>
