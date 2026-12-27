@@ -225,14 +225,22 @@ fn execute(cmd: &str, rest: &str, outbox: &Path, id: &str) -> String {
     match cmd {
         "ping" => format!("OK pong pid={} os=macos", std::process::id()),
         "screenshot" => {
-            let file = outbox.join(format!("{id}.png"));
-            match sh("screencapture", &["-x", &file.to_string_lossy()]) {
+            let format = args.first().copied().unwrap_or("jpg").to_ascii_lowercase();
+            let max_width = parse_i32(&args, 1);
+            let ext = if format == "png" { "png" } else { "jpg" };
+            let file = outbox.join(format!("{id}.{ext}"));
+            let shot = sh("screencapture", &["-x", "-t", ext, &file.to_string_lossy()]);
+            match shot {
                 Ok(_) => {
+                    if max_width > 0 {
+                        let _ = sh("sips", &["-Z", &max_width.to_string(), &file.to_string_lossy()]);
+                    }
+                    let bytes = fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
                     let (w, h) = unsafe {
                         let d = CGMainDisplayID();
                         (CGDisplayPixelsWide(d), CGDisplayPixelsHigh(d))
                     };
-                    format!("OK screenshot {}x{} file={}", w, h, file.display())
+                    format!("OK screenshot {}x{} bytes={} file={}", w, h, bytes, file.display())
                 }
                 Err(e) => format!("ERR {e} (Screen Recording permission?)"),
             }
@@ -499,12 +507,42 @@ fn handle_http(mut stream: TcpStream, token: &str, outbox: &Path) {
         };
         let result = execute(&cmd, &rest_full, outbox, &id);
         if cmd == "screenshot" && result.starts_with("OK") {
-            if let Ok(png) = fs::read(outbox.join(format!("{id}.png"))) {
-                http_respond(&mut stream, 200, "image/png", &png);
-                return;
+            for (ext, ctype) in [("jpg", "image/jpeg"), ("png", "image/png")] {
+                if let Ok(bytes) = fs::read(outbox.join(format!("{id}.{ext}"))) {
+                    http_respond(&mut stream, 200, ctype, &bytes);
+                    return;
+                }
             }
         }
         http_respond(&mut stream, 200, "text/plain; charset=utf-8", result.as_bytes());
+        return;
+    }
+    if method == "GET" && (path == "/screenshot" || path.starts_with("/screenshot?")) {
+        static SHOT: AtomicU64 = AtomicU64::new(0);
+        let id = format!("shot-{}", SHOT.fetch_add(1, Ordering::SeqCst));
+        let query = path.split_once('?').map(|(_, q)| q).unwrap_or("");
+        let mut format = "jpg".to_string();
+        let mut width = String::new();
+        for pair in query.split('&') {
+            if let Some((k, v)) = pair.split_once('=') {
+                match k {
+                    "format" => format = v.to_string(),
+                    "width" => width = v.to_string(),
+                    _ => {}
+                }
+            }
+        }
+        let rest = format!("{format} {width}");
+        let result = execute("screenshot", &rest, outbox, &id);
+        if result.starts_with("OK") {
+            for (ext, ctype) in [("jpg", "image/jpeg"), ("png", "image/png")] {
+                if let Ok(bytes) = fs::read(outbox.join(format!("{id}.{ext}"))) {
+                    http_respond(&mut stream, 200, ctype, &bytes);
+                    return;
+                }
+            }
+        }
+        http_respond(&mut stream, 500, "text/plain", result.as_bytes());
         return;
     }
     if method == "GET" {
